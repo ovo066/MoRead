@@ -42,6 +42,42 @@ class WebSearchServiceTest {
         assertEquals("Neural search", results.single().snippet)
     }
 
+
+    @Test
+    fun `parses keenable search snippet and fetch content`() {
+        val searchPayload = buildWebSearchPayload(WebSearchProvider.KEENABLE, "kotlin", 4)
+        assertEquals("kotlin", searchPayload["query"]?.jsonPrimitive?.content)
+        assertEquals(4, searchPayload["max_results"]?.jsonPrimitive?.int)
+
+        val results = parseWebSearchResponse(
+            WebSearchProvider.KEENABLE,
+            """{"results":[{"title":"Keenable","url":"https://docs.keenable.ai/","snippet":"Semantic search snippet"}]}"""
+        )
+        assertEquals(1, results.size)
+        assertEquals("Semantic search snippet", results.single().snippet)
+
+        val scrapePayload = buildWebScrapePayload(
+            WebSearchProvider.KEENABLE,
+            "https://docs.keenable.ai/"
+        )
+        assertEquals(
+            "https://docs.keenable.ai/",
+            scrapePayload["urls"]?.jsonArray?.single()?.jsonPrimitive?.content
+        )
+
+        val scraped = parseWebScrapeResponse(
+            WebSearchProvider.KEENABLE,
+            """{"status":"ok","results":[{"status":"ok","url":"https://docs.keenable.ai/","title":"Docs","content":"# Docs
+
+Body text"}]}""",
+            "https://docs.keenable.ai/"
+        )
+        assertEquals("Docs", scraped.title)
+        assertEquals("# Docs
+
+Body text", scraped.content)
+    }
+
     @Test
     fun `parses tavily content`() {
         val results = parseWebSearchResponse(

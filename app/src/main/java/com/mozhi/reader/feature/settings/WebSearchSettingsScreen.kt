@@ -243,9 +243,10 @@ internal fun SearchEngineChoices(selected: WebSearchProvider, hasKeys: Map<WebSe
                 WebSearchProvider.FIRECRAWL -> AiBrand.FIRECRAWL to "网页搜索与正文抓取"
                 WebSearchProvider.EXA -> AiBrand.EXA to "语义搜索与资料发现"
                 WebSearchProvider.TAVILY -> AiBrand.TAVILY to "面向问答的搜索与提取"
+                WebSearchProvider.KEENABLE -> null to "语义网页搜索与正文读取"
             }
             SettingChoiceRow(SettingChoice(provider.name, provider.label,
-                "$detail · ${if (hasKeys[provider] == true) "已保存 Key" else "待配置 Key"}", brand = brand),
+                "$detail · ${if (hasKeys[provider] == true) "已保存 Key" else "待配置 Key"}", icon = Icons.Outlined.TravelExplore, brand = brand),
                 selected == provider) { onSelect(provider) }
         }
     }

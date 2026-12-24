@@ -170,7 +170,8 @@ class WebSearchService @Inject constructor(
             .apply {
                 when (provider) {
                     WebSearchProvider.FIRECRAWL,
-                    WebSearchProvider.TAVILY -> header("Authorization", "Bearer $key")
+                    WebSearchProvider.TAVILY,
+                    WebSearchProvider.KEENABLE -> header("Authorization", "Bearer $key")
                     WebSearchProvider.EXA -> header("x-api-key", key)
                 }
             }
@@ -210,6 +211,11 @@ internal fun buildWebSearchPayload(
         put("include_answer", false)
         put("include_raw_content", false)
     }
+    WebSearchProvider.KEENABLE -> buildJsonObject {
+        put("query", query)
+        put("max_results", limit)
+        put("disable_cards", true)
+    }
 }
 
 internal fun buildImageSearchPayload(
@@ -244,6 +250,11 @@ internal fun buildImageSearchPayload(
         put("include_images", true)
         put("include_image_descriptions", true)
     }
+    WebSearchProvider.KEENABLE -> buildJsonObject {
+        put("query", query)
+        put("max_results", limit)
+        put("disable_cards", true)
+    }
 }
 
 internal fun buildWebScrapePayload(
@@ -266,6 +277,9 @@ internal fun buildWebScrapePayload(
         put("format", "markdown")
         put("include_images", false)
     }
+    WebSearchProvider.KEENABLE -> buildJsonObject {
+        put("urls", JsonArray(listOf(JsonPrimitive(url))))
+    }
 }
 
 /** 解析器独立成纯函数，兼容 Firecrawl v1 数组与 v2 data.web 两种响应。 */
@@ -285,7 +299,8 @@ internal fun parseWebSearchResponse(
             }
         }
         WebSearchProvider.EXA,
-        WebSearchProvider.TAVILY -> root["results"] as? JsonArray ?: JsonArray(emptyList())
+        WebSearchProvider.TAVILY,
+        WebSearchProvider.KEENABLE -> root["results"] as? JsonArray ?: JsonArray(emptyList())
     }
     return entries.mapNotNull { element ->
         val item = element as? JsonObject ?: return@mapNotNull null
@@ -296,6 +311,7 @@ internal fun parseWebSearchResponse(
             WebSearchProvider.FIRECRAWL -> item.firstString("description", "snippet", "markdown")
             WebSearchProvider.EXA -> item.firstString("text", "summary", "snippet")
             WebSearchProvider.TAVILY -> item.firstString("content", "snippet", "raw_content")
+            WebSearchProvider.KEENABLE -> item.firstString("snippet")
         }.orEmpty().normalizeSnippet()
         WebSearchResult(title = title.take(240), url = url, snippet = snippet)
     }.distinctBy(WebSearchResult::url)
@@ -362,6 +378,7 @@ internal fun parseImageSearchResponse(
                     }
                 }
             }
+            WebSearchProvider.KEENABLE -> Unit
         }
     }
     return results.distinctBy(WebImageSearchResult::imageUrl)
@@ -433,7 +450,8 @@ internal fun parseWebScrapeResponse(
     val item = when (provider) {
         WebSearchProvider.FIRECRAWL -> root["data"] as? JsonObject ?: JsonObject(emptyMap())
         WebSearchProvider.EXA,
-        WebSearchProvider.TAVILY -> (root["results"] as? JsonArray)
+        WebSearchProvider.TAVILY,
+        WebSearchProvider.KEENABLE -> (root["results"] as? JsonArray)
             ?.firstOrNull() as? JsonObject ?: JsonObject(emptyMap())
     }
     val metadata = item["metadata"] as? JsonObject
@@ -447,6 +465,7 @@ internal fun parseWebScrapeResponse(
         WebSearchProvider.FIRECRAWL -> item.firstString("markdown", "content", "html")
         WebSearchProvider.EXA -> item.firstString("text", "summary", "content")
         WebSearchProvider.TAVILY -> item.firstString("raw_content", "content")
+        WebSearchProvider.KEENABLE -> item.firstString("content", "markdown")
     }.orEmpty().trim()
     check(content.isNotBlank()) { "返回结果中没有可用的网页正文" }
     return WebScrapeResult(
